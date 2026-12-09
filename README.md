@@ -61,7 +61,7 @@ Digests are written to `state/reports/YYYY-MM-DD.md`, with one storyboard file p
 
 ## One-time setup (all free)
 1. **YouTube** – In console.cloud.google.com, create a project, enable *YouTube Data API v3*, and create an API key. Set it as `YOUTUBE_API_KEY`.
-2. **Reddit** – At reddit.com/prefs/apps, create an app of type *script* and set `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET`. Reddit may require approval for new API apps. Reddit's public JSON currently answers 403 to unauthenticated scripts, so until the OAuth app works, Reddit data comes from the Apify fallback (set `APIFY_TOKEN`).
+2. **Reddit** – At reddit.com/prefs/apps, create an app of type *script* and set `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET`. Reddit may require approval for new API apps. Reddit blocks every unauthenticated route (JSON, RSS) from scripts, so this app is the only free, reliable way to get Reddit data. An Apify Reddit backup exists (`apify.reddit_fallback: true`), but it is off by default: in testing it took 7+ minutes and $0.14 for 11 posts.
 3. **Gemini** – Get a key at aistudio.google.com/apikey (`GEMINI_API_KEY`). It is also used for embeddings.
 4. **Groq** – Get a key at console.groq.com/keys (`GROQ_API_KEY`). It is the fallback LLM.
 5. **Apify** – Copy your token from console.apify.com → Settings → Integrations (`APIFY_TOKEN`). The free $5/month credit covers the fallbacks and the Trends 7-day slopes.
@@ -88,7 +88,7 @@ Instagram downloads the file from a public URL. A file uploaded to Notion's **Fi
 Set **Format** to `Reel`, `Carousel` (attach 2-10 images/videos in order) or `Image`.
 
 ## Reliability design
-- **Fallback chains.** YouTube API → Apify. Reddit OAuth → public JSON → Apify. Trends RSS → Apify. A failing source marks the run *degraded* in the digest, and the run continues.
+- **Fallback chains.** YouTube API → Apify. Reddit OAuth → public JSON (→ Apify, opt-in). Trends RSS → Apify. A failing source marks the run *degraded* in the digest, and the run continues.
 - **LLM router.** Gemini → Groq, with:
   - JSON validated against typed models, and a retry that feeds the error back;
   - a daily call budget (`llm.max_calls_per_day`) and request pacing for free-tier limits;

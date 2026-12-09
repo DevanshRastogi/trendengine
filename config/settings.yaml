@@ -55,7 +55,9 @@ apify:
   youtube_actor: "streamers~youtube-scraper"
   reddit_actor: "trudax~reddit-scraper-lite"
   trends_actor: "apify~google-trends-scraper"
-  timeout_seconds: 120
+  timeout_seconds: 420             # scrapers often need 2+ minutes
+  reddit_items_per_subreddit: 10  # paid per result: check the run cost in the Apify console and lower this if needed
+  reddit_fallback: false          # Apify Reddit backup: measured 7+ min and $0.14 for 11 posts, so off until needed
 
 llm:
   providers: [gemini, groq]       # tried in order

@@ -121,6 +121,37 @@ def test_collect_without_keys_degrades_but_continues(settings, monkeypatch):
     assert len(sigs) == 3
 
 
+def test_apify_async_run_polls_then_reads_dataset(monkeypatch):
+    monkeypatch.setenv("APIFY_TOKEN", "tok")
+    polls = iter([{"id": "r1", "status": "RUNNING"}, {"id": "r1", "status": "SUCCEEDED", "defaultDatasetId": "d1"}])
+
+    def handler(req: httpx.Request):
+        p = req.url.path
+        if p.endswith("/runs"):
+            return jresp({"data": {"id": "r1", "status": "READY"}})
+        if p.endswith("/actor-runs/r1"):
+            return jresp({"data": next(polls)})
+        if p.endswith("/datasets/d1/items"):
+            return jresp([{"id": "t3_abc", "title": "AI took my job", "upVotes": 5, "numberOfComments": 2,
+                           "url": "https://www.reddit.com/r/jobs/comments/abc/x/", "createdAt": "2026-12-09T10:00:00Z"}])
+        raise AssertionError(p)
+
+    from trendengine.core.config import load_settings
+    from trendengine.sources.reddit import apify_reddit
+    s = load_settings()
+    s.sources.reddit.subreddits = ["jobs"]
+    sigs = apify_reddit(Apify(mock_http(handler)), s)
+    assert sigs[0].id == "abc" and sigs[0].community == "jobs" and sigs[0].metrics["score"] == 5
+
+
+def test_apify_reddit_backup_is_opt_in(settings):
+    from trendengine.sources.reddit import reddit_chain
+    http = mock_http(lambda r: jresp({}))
+    assert [n for n, _ in reddit_chain(http, Apify(http), settings).providers] == ["reddit_oauth", "reddit_public_json"]
+    settings.apify.reddit_fallback = True
+    assert "apify" in [n for n, _ in reddit_chain(http, Apify(http), settings).providers]
+
+
 def test_slope_sign():
     assert slope([1, 2, 3, 4, 5]) > 0
     assert slope([5, 4, 3, 2, 1]) < 0

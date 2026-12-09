@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from ..core.config import secret
@@ -24,14 +25,22 @@ class Apify:
         return tok
 
     def run(self, actor: str, actor_input: dict[str, Any], max_items: int = 100) -> list[dict[str, Any]]:
-        url = f"{API}/acts/{actor}/run-sync-get-dataset-items"
-        items = self.http.post_json(
-            url,
-            params={"timeout": self.timeout, "limit": max_items, "clean": "true"},
-            headers={"Authorization": f"Bearer {self.token}"},
-            json=actor_input,
-            timeout=self.timeout + 30,
-        )
+        """Start the actor, long-poll until it finishes, then read its dataset.
+
+        Scrapers routinely take 2+ minutes, longer than the synchronous endpoint allows.
+        """
+        auth = {"Authorization": f"Bearer {self.token}"}
+        run = self.http.post_json(f"{API}/acts/{actor}/runs", params={"timeout": self.timeout},
+                                  headers=auth, json=actor_input, timeout=60)["data"]
+        deadline = time.monotonic() + self.timeout + 90
+        while run["status"] in ("READY", "RUNNING") and time.monotonic() < deadline:
+            run = self.http.get_json(f"{API}/actor-runs/{run['id']}", params={"waitForFinish": 60},
+                                     headers=auth, timeout=90)["data"]
+        # a timed-out run keeps what it scraped so far: use it rather than waste the credit spent
+        if run["status"] not in ("SUCCEEDED", "TIMED-OUT"):
+            raise RuntimeError(f"Apify actor {actor} run {run['id']} ended {run['status']}")
+        items = self.http.get_json(f"{API}/datasets/{run['defaultDatasetId']}/items",
+                                   params={"limit": max_items, "clean": "true"}, headers=auth, timeout=60)
         return items if isinstance(items, list) else []
 
     def me(self) -> dict[str, Any]:

@@ -52,7 +52,9 @@ class ApifyCfg(BaseModel):
     youtube_actor: str = "streamers~youtube-scraper"
     reddit_actor: str = "trudax~reddit-scraper-lite"
     trends_actor: str = "apify~google-trends-scraper"
-    timeout_seconds: int = 120
+    timeout_seconds: int = 420
+    reddit_items_per_subreddit: int = 10
+    reddit_fallback: bool = False
 
 
 class LLMCfg(BaseModel):

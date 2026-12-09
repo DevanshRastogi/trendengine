@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from ..core.config import Settings, secret
 from ..core.http import Http
 from ..core.models import RawSignal, SourceName
@@ -99,22 +101,27 @@ def reddit_public(http: Http, settings: Settings) -> list[RawSignal]:
 
 def apify_reddit(apify: Apify, settings: Settings) -> list[RawSignal]:
     cfg = settings.sources.reddit
+    per_sub = settings.apify.reddit_items_per_subreddit  # paid per result: keep inside the free credit
+    total = per_sub * len(cfg.subreddits)
     items = apify.run(settings.apify.reddit_actor, {
         "startUrls": [{"url": f"https://www.reddit.com/r/{s}/rising/"} for s in cfg.subreddits],
-        "maxItems": cfg.per_listing_limit * len(cfg.subreddits),
-        "maxPostCount": cfg.per_listing_limit,
+        "maxItems": total,
+        "maxPostCount": per_sub,
         "skipComments": True,
-        "sort": "rising",
-    }, max_items=cfg.per_listing_limit * len(cfg.subreddits))
+    }, max_items=total)
     out = []
     for it in items:
         if pick(it, "dataType", default="post") != "post":
             continue
+        url = pick(it, "url", "link", default="")
+        sub = re.search(r"/r/([^/]+)/", url)
         out.append(RawSignal(
-            source=SourceName.reddit, id=str(pick(it, "parsedId", "id", default=pick(it, "url", default=""))),
+            source=SourceName.reddit,
+            id=str(pick(it, "parsedId", "id", default=url)).removeprefix("t3_"),
             title=pick(it, "title", default=""), text=str(pick(it, "body", "text", default=""))[:500],
-            url=pick(it, "url", default=""),
-            community=str(pick(it, "parsedCommunityName", "communityName", default="")).removeprefix("r/"),
+            url=url,
+            community=str(pick(it, "parsedCommunityName", "communityName",
+                               default=sub.group(1) if sub else "")).removeprefix("r/"),
             published_at=parse_dt(pick(it, "createdAt", "created_utc")),
             metrics={"score": num(pick(it, "upVotes", "score")),
                      "comments": num(pick(it, "numberOfComments", "num_comments"))},
@@ -124,8 +131,10 @@ def apify_reddit(apify: Apify, settings: Settings) -> list[RawSignal]:
 
 def reddit_chain(http: Http, apify: Apify, settings: Settings) -> FallbackChain:
     oauth = RedditOAuth(http, settings)
-    return FallbackChain("reddit", [
+    providers = [
         ("reddit_oauth", oauth.fetch),
         ("reddit_public_json", lambda: reddit_public(http, settings)),
-        ("apify", lambda: apify_reddit(apify, settings)),
-    ])
+    ]
+    if settings.apify.reddit_fallback:  # off by default: slow and costly per post
+        providers.append(("apify", lambda: apify_reddit(apify, settings)))
+    return FallbackChain("reddit", providers)
