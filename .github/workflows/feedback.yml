@@ -1,0 +1,39 @@
+name: weekly feedback + token refresh
+
+on:
+  schedule:
+    - cron: "30 3 * * 0"   # Sundays 09:00 IST
+  workflow_dispatch:
+
+concurrency: { group: state, cancel-in-progress: false }
+permissions: { contents: write }
+
+jobs:
+  feedback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_PAT: ${{ secrets.GH_PAT }}
+      NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+      NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: pyproject.toml }
+      - run: pip install -e .
+      - run: bash scripts/state.sh pull
+      - run: trendengine feedback >> "$GITHUB_STEP_SUMMARY"
+        continue-on-error: true   # never let a metrics hiccup block the token refresh below
+      - name: Refresh the 60-day Instagram token and store it back as a secret
+        if: env.GH_PAT != '' && env.IG_ACCESS_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          trendengine refresh-ig-token --out "$RUNNER_TEMP/ig_token"
+          gh secret set IG_ACCESS_TOKEN --repo "$GITHUB_REPOSITORY" < "$RUNNER_TEMP/ig_token"
+          rm -f "$RUNNER_TEMP/ig_token"
+      - if: always()
+        run: bash scripts/state.sh push feedback

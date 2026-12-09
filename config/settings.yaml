@@ -1,0 +1,104 @@
+# TrendEngine settings. Everything here is safe to commit; secrets live in .env / GitHub secrets.
+
+timezone: Asia/Kolkata
+
+persona:
+  account: "AI + careers explainer account on Instagram"
+  audience: >
+    18-30 year old students and early-career professionals who are curious or anxious
+    about how AI changes jobs, skills, hiring and salaries. They want practical, honest,
+    no-hype takes they can act on this week.
+  voice: "direct, confident, a little contrarian, zero jargon, talks like a smart friend"
+  avoid: ["crypto hype", "get-rich-quick", "politics unrelated to work", "celebrity gossip"]
+
+sources:
+  youtube:
+    enabled: true
+    region: US
+    categories: [28, 27]          # 28 Science & Tech, 27 Education
+    lookback_hours: 48
+    max_search_queries: 12        # search.list costs 100 quota units each (10k/day free)
+    seed_queries:
+      - "AI jobs"
+      - "AI replacing jobs"
+      - "ChatGPT career"
+      - "AI agents"
+      - "learn AI skills"
+      - "tech layoffs AI"
+      - "prompt engineering career"
+      - "AI resume interview"
+      - "future of work AI"
+      - "new AI tool"
+      - "OpenAI announcement"
+      - "AI salary"
+  reddit:
+    enabled: true
+    listings: [rising, hot]
+    per_listing_limit: 25
+    subreddits:
+      - artificial
+      - ChatGPT
+      - OpenAI
+      - singularity
+      - LocalLLaMA
+      - cscareerquestions
+      - careerguidance
+      - jobs
+      - ArtificialInteligence
+      - productivity
+  trends:
+    enabled: true
+    geos: [US, IN]
+    enrich_top_clusters: 8        # Apify interest-over-time lookups per run (fallback / enrichment)
+
+apify:
+  youtube_actor: "streamers~youtube-scraper"
+  reddit_actor: "trudax~reddit-scraper-lite"
+  trends_actor: "apify~google-trends-scraper"
+  timeout_seconds: 120
+
+llm:
+  providers: [gemini, groq]       # tried in order
+  gemini_model: "gemini-2.5-flash"
+  gemini_embedding_model: "gemini-embedding-001"
+  groq_model: "llama-3.3-70b-versatile"
+  max_calls_per_day: 60
+  min_seconds_between_calls: 6    # stay under free-tier requests-per-minute
+  temperature: 0.8
+
+pipeline:
+  shortlist_size: 5
+  rate_top_clusters: 30           # clusters sent to the LLM for niche/emotion rating
+  cluster_similarity: 0.78        # cosine threshold with embeddings
+  fuzzy_similarity: 62            # rapidfuzz token_set_ratio threshold (offline fallback)
+  novelty_lookback_days: 30
+  min_niche_fit: 5                # 0-10; clusters below this are dropped
+
+scoring:
+  weights:                        # must sum to 1 (re-normalised if not)
+    velocity: 0.35
+    emotion: 0.20
+    niche_fit: 0.30
+    format_fit: 0.15
+  convergence_multiplier: {1: 1.0, 2: 1.4, 3: 1.8}
+  lifecycle_multiplier: {early: 1.2, growing: 1.0, peaked: 0.7}
+  early_hours: 48
+  baseline_min_samples: 10
+
+publishing:
+  slots: ["13:00", "19:00", "21:00"]   # local time; the hourly publisher fires at :05
+  graph_version: "v23.0"
+  container_poll_seconds: 10
+  container_timeout_seconds: 600
+
+notion:
+  api_version: "2022-06-28"
+
+feedback:
+  min_posts: 12
+  learning_rate: 0.5
+  auto_apply: false               # true = apply suggested weights automatically
+
+paths:
+  db: "state/trendengine.db"
+  reports: "state/reports"

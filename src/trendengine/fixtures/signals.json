@@ -1,0 +1,28 @@
+{
+  "_note": "Sample signals for offline runs and tests. Not real data. hours_ago is relative to the run time.",
+  "signals": [
+    {"source": "youtube", "id": "yt1", "title": "AI agents are replacing junior analyst jobs right now", "community": "TechExplained", "hours_ago": 20, "metrics": {"views": 410000, "likes": 21000, "comments": 3900, "subscribers": 120000}},
+    {"source": "youtube", "id": "yt2", "title": "I tested 5 AI agents on real analyst work", "community": "Data With Sam", "hours_ago": 30, "metrics": {"views": 96000, "likes": 5100, "comments": 640, "subscribers": 45000}},
+    {"source": "reddit", "id": "rd1", "title": "My company replaced 3 junior analysts with an AI agent this week", "community": "cscareerquestions", "hours_ago": 9, "metrics": {"score": 3400, "comments": 1180}},
+    {"source": "trends", "id": "US:ai-agents", "title": "ai agents jobs", "community": "US", "hours_ago": 12, "metrics": {"traffic": 50000}},
+
+    {"source": "youtube", "id": "yt3", "title": "Recruiters now use AI to reject your resume in 6 seconds", "community": "CareerHacks", "hours_ago": 40, "metrics": {"views": 230000, "likes": 14000, "comments": 2100, "subscribers": 300000}},
+    {"source": "reddit", "id": "rd2", "title": "Applied to 400 jobs, AI screening rejected my resume every time", "community": "jobs", "hours_ago": 15, "metrics": {"score": 2100, "comments": 860}},
+    {"source": "reddit", "id": "rd3", "title": "How are you beating AI resume screening in 2026?", "community": "careerguidance", "hours_ago": 22, "metrics": {"score": 640, "comments": 410}},
+
+    {"source": "youtube", "id": "yt4", "title": "New open-source model runs on a laptop and beats GPT-4", "community": "AI Lab Notes", "hours_ago": 18, "metrics": {"views": 180000, "likes": 9000, "comments": 1200, "subscribers": 600000}},
+    {"source": "reddit", "id": "rd4", "title": "New open source model running locally on my laptop is insane", "community": "LocalLLaMA", "hours_ago": 7, "metrics": {"score": 1900, "comments": 520}},
+
+    {"source": "reddit", "id": "rd5", "title": "Is a CS degree still worth it with AI coding tools?", "community": "cscareerquestions", "hours_ago": 26, "metrics": {"score": 1500, "comments": 1340}},
+    {"source": "youtube", "id": "yt5", "title": "Is a computer science degree worth it in the AI era?", "community": "Honest Careers", "hours_ago": 44, "metrics": {"views": 88000, "likes": 4200, "comments": 1900, "subscribers": 90000}},
+    {"source": "trends", "id": "IN:cs-degree", "title": "computer science degree worth it ai", "community": "IN", "hours_ago": 10, "metrics": {"traffic": 20000}},
+
+    {"source": "reddit", "id": "rd6", "title": "Companies now asking for prompt engineering on every job listing", "community": "ArtificialInteligence", "hours_ago": 30, "metrics": {"score": 420, "comments": 150}},
+    {"source": "youtube", "id": "yt6", "title": "The 4-day work week experiment with AI assistants", "community": "Future Work", "hours_ago": 60, "metrics": {"views": 40000, "likes": 1800, "comments": 300, "subscribers": 200000}},
+    {"source": "reddit", "id": "rd7", "title": "Manager wants us to use AI to do 2x the work for the same pay", "community": "productivity", "hours_ago": 11, "metrics": {"score": 2600, "comments": 990}},
+
+    {"source": "trends", "id": "US:football", "title": "championship game score", "community": "US", "hours_ago": 5, "metrics": {"traffic": 2000000}},
+    {"source": "trends", "id": "US:celebrity", "title": "celebrity wedding photos", "community": "US", "hours_ago": 8, "metrics": {"traffic": 500000}},
+    {"source": "youtube", "id": "yt7", "title": "Unboxing the new gaming phone", "community": "GadgetGuy", "hours_ago": 25, "metrics": {"views": 900000, "likes": 30000, "comments": 4000, "subscribers": 5000000}}
+  ]
+}
