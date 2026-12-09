@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from typing import Optional
 
 import typer
 
-from .core.config import SECRET_KEYS, load_settings, secret
+from .core.config import PROJECT_ROOT, SECRET_KEYS, load_settings, secret
 from .core.models import RunReport
 from .engine import Engine
 
@@ -29,9 +30,76 @@ def _engine(offline: bool = False, dry_run: bool = False) -> Engine:
 
 
 @app.command()
+def init(env_file: Path = typer.Option(PROJECT_ROOT / ".env", help="Where to write your keys."),
+         skip_checks: bool = typer.Option(False, "--skip-checks", help="Only write .env; don't test or create.")) -> None:
+    """Guided first-time setup: asks for each key, writes .env, tests everything, creates the Notion database."""
+    from .setup_wizard import KEYS, parse_notion_id, read_env, write_env
+
+    current = read_env(env_file)
+    typer.echo("TrendEngine setup. Press Enter to keep a value that is already set, or to skip an optional one.\n"
+               "Your keys are written only to .env on this computer (git ignores it).\n")
+    values = dict(current)
+    for spec in KEYS:
+        have = bool(current.get(spec.name))
+        tag = "set, Enter to keep" if have else ("required" if spec.required else "optional, Enter to skip")
+        typer.echo(f"{spec.name} ({tag})\n  where: {spec.where}")
+        while True:
+            entered = typer.prompt("  value", default="", show_default=False, hide_input=spec.secret).strip()
+            if spec.name == "NOTION_PARENT_PAGE_ID" and entered:
+                parsed = parse_notion_id(entered)
+                if not parsed:
+                    typer.echo("  That doesn't contain a Notion page id; paste the page link again.")
+                    continue
+                entered = parsed
+            break
+        if entered:
+            values[spec.name] = entered
+        elif spec.required and not have:
+            typer.echo("  (left empty; you can run `trendengine init` again later)")
+    values.setdefault("REDDIT_USER_AGENT", "trendengine/0.1")
+    write_env(env_file, PROJECT_ROOT / ".env.example", values)
+    typer.echo(f"\nSaved {env_file}")
+    if skip_checks:
+        return
+
+    os.environ.update({k: v for k, v in values.items() if v})
+    eng = _engine()
+    if secret("NOTION_TOKEN") and secret("NOTION_PARENT_PAGE_ID") and not secret("NOTION_DATABASE_ID"):
+        try:
+            parent = parse_notion_id(secret("NOTION_PARENT_PAGE_ID") or "")
+            if not parent:
+                raise ValueError("NOTION_PARENT_PAGE_ID doesn't contain a page id")
+            db_id = eng.notion.create_database(parent)
+            values["NOTION_DATABASE_ID"] = os.environ["NOTION_DATABASE_ID"] = db_id
+            write_env(env_file, PROJECT_ROOT / ".env.example", values)
+            typer.echo("Created your Notion 'Content Ideas' database and saved its id.")
+        except Exception as e:
+            typer.echo(f"Could not create the Notion database: {str(e)[:200]}\n"
+                       "  Check the page is shared with your connection (••• -> Connections), then run init again.")
+    typer.echo("\nTesting connections:")
+    bad = _run_checks(eng)
+    eng.close()
+    typer.echo("\nNext:\n  1. trendengine run-daily --dry-run      (see a real shortlist, nothing sent to Notion)\n"
+               "  2. gh secret set -f .env               (copy your keys to GitHub for the daily runs)"
+               + ("" if not bad else "\nOptional services that failed are skipped; fallbacks cover what they can."))
+
+
+@app.command()
 def doctor() -> None:
     """Check every key and API connection."""
     eng = _engine()
+    bad = _run_checks(eng)
+    missing = [k for k in SECRET_KEYS if not secret(k)]
+    if missing:
+        typer.echo("\nUnset: " + ", ".join(missing))
+    typer.echo(f"\nState DB: {eng.settings.db_path()}")
+    typer.echo(f"LLM calls used today: {eng.store.llm_calls_today(__import__('datetime').date.today().isoformat())}"
+               f" / {eng.settings.llm.max_calls_per_day}")
+    typer.echo("All checks passed." if not bad else f"{bad} check(s) failed; fallbacks will cover what they can.")
+    eng.close()
+
+
+def _run_checks(eng: Engine) -> int:
     from .llm.providers import Gemini, Groq
     from .sources.reddit import RedditOAuth
     from .sources.youtube import YouTubeAPI
@@ -55,13 +123,7 @@ def doctor() -> None:
         except Exception as e:  # report and keep going
             bad += 1
             typer.echo(f"  [FAIL] {name}: {str(e)[:160]}")
-    missing = [k for k in SECRET_KEYS if not secret(k)]
-    if missing:
-        typer.echo("\nUnset: " + ", ".join(missing))
-    typer.echo(f"\nState DB: {eng.settings.db_path()}")
-    typer.echo(f"LLM calls used today: {eng.store.llm_calls_today(__import__('datetime').date.today().isoformat())}"
-               f" / {eng.settings.llm.max_calls_per_day}")
-    typer.echo("All checks passed." if not bad else f"{bad} check(s) failed; fallbacks will cover what they can.")
+    return bad
 
 
 @app.command("run-daily")
@@ -156,7 +218,11 @@ def notion_init(parent: Optional[str] = typer.Option(None, help="Parent page id 
     parent = parent or secret("NOTION_PARENT_PAGE_ID")
     if not parent:
         raise typer.BadParameter("pass --parent or set NOTION_PARENT_PAGE_ID")
-    db_id = eng.notion.create_database(parent.replace("-", "")[-32:])
+    from .setup_wizard import parse_notion_id
+    page_id = parse_notion_id(parent)
+    if not page_id:
+        raise typer.BadParameter("that doesn't contain a Notion page id; paste the page link")
+    db_id = eng.notion.create_database(page_id)
     typer.echo(f"Created database. Add this to .env and GitHub secrets:\nNOTION_DATABASE_ID={db_id}")
 
 

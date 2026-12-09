@@ -11,6 +11,8 @@ A daily, automated shortlist of pre-validated content ideas for an AI + careers 
                                                                      └── weekly insights ─> re-weight scoring
 ```
 
+> **Setting up your own copy?** Follow [SETUP.md](SETUP.md). It takes about 20 minutes, and `trendengine init` walks you through every key.
+
 It runs at **$0** on free tiers: GitHub Actions, YouTube Data API, Reddit API, the Google Trends RSS feed, Apify's free credit, Gemini/Groq, Notion and the Instagram API.
 
 ## How a day works
