@@ -120,15 +120,28 @@ def shortlist(offline: bool = OFFLINE) -> None:
 @app.command("publish-due")
 def publish_due(dry_run: bool = DRY) -> None:
     """Approved -> Scheduled (assigns slots), then publish everything due to Instagram."""
+    if not _notion_ready("publish-due"):
+        return
     eng = _engine(False, dry_run)
     for line in eng.publish_due() or ["nothing due"]:
         typer.echo(line)
     eng.close()
 
 
+def _notion_ready(command: str) -> bool:
+    """Scheduled jobs must not fail (and email you) before Notion is set up: skip with exit code 0."""
+    missing = [k for k in ("NOTION_TOKEN", "NOTION_DATABASE_ID") if not secret(k)]
+    if missing:
+        typer.echo(f"{command}: skipped, not configured yet ({', '.join(missing)} unset)")
+        return False
+    return True
+
+
 @app.command()
 def feedback(dry_run: bool = DRY) -> None:
     """Pull Instagram insights for posted ideas and re-fit the scoring weights."""
+    if not _notion_ready("feedback"):
+        return
     eng = _engine(False, dry_run)
     path, text = eng.feedback()
     typer.echo(text)
