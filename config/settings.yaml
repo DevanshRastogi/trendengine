@@ -59,17 +59,18 @@ apify:
 
 llm:
   providers: [gemini, groq]       # tried in order
-  gemini_model: "gemini-2.5-flash"
+  gemini_model: "gemini-3.5-flash"
   gemini_embedding_model: "gemini-embedding-001"
-  groq_model: "llama-3.3-70b-versatile"
+  groq_model: "openai/gpt-oss-120b"
   max_calls_per_day: 60
   min_seconds_between_calls: 6    # stay under free-tier requests-per-minute
   temperature: 0.8
 
 pipeline:
   shortlist_size: 5
+  max_signals: 150               # strongest signals kept for clustering (keeps embedding calls within free quota)
   rate_top_clusters: 30           # clusters sent to the LLM for niche/emotion rating
-  cluster_similarity: 0.78        # cosine threshold with embeddings
+  cluster_similarity: 0.90        # cosine threshold with embeddings (calibrated: 0.85 chains topics together)
   fuzzy_similarity: 62            # rapidfuzz token_set_ratio threshold (offline fallback)
   novelty_lookback_days: 30
   min_niche_fit: 5                # 0-10; clusters below this are dropped

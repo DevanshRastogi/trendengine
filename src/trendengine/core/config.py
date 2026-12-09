@@ -1,4 +1,4 @@
-"""Settings (config/settings.yaml) and secrets (environment / .env)."""
+﻿"""Settings (config/settings.yaml) and secrets (environment / .env)."""
 
 from __future__ import annotations
 
@@ -57,9 +57,9 @@ class ApifyCfg(BaseModel):
 
 class LLMCfg(BaseModel):
     providers: list[str] = Field(default_factory=lambda: ["gemini", "groq"])
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash"
     gemini_embedding_model: str = "gemini-embedding-001"
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
     max_calls_per_day: int = 60
     min_seconds_between_calls: float = 6
     temperature: float = 0.8
@@ -67,8 +67,9 @@ class LLMCfg(BaseModel):
 
 class PipelineCfg(BaseModel):
     shortlist_size: int = 5
+    max_signals: int = 150
     rate_top_clusters: int = 30
-    cluster_similarity: float = 0.78
+    cluster_similarity: float = 0.90
     fuzzy_similarity: int = 62
     novelty_lookback_days: int = 30
     min_niche_fit: float = 5

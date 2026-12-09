@@ -71,7 +71,15 @@ class Engine:
         if not signals:
             return [], []
         strength = signal_strengths(signals, self.store, report.run_date, self.settings)
-        embeddings = self.embedder.embed([s.title for s in signals])
+        if len(signals) > cfg.max_signals:
+            # keep the strongest per source in proportion, so a flood of YouTube results can't crowd out Reddit/Trends
+            by_src: dict = {}
+            for s in sorted(signals, key=lambda s: -strength[s.key]):
+                by_src.setdefault(s.source, []).append(s)
+            share = {src: max(10, round(cfg.max_signals * len(v) / len(signals))) for src, v in by_src.items()}
+            signals = [s for src, v in by_src.items() for s in v[: share[src]]]
+            report.notes.append(f"clustered the strongest {len(signals)} signals")
+        embeddings =self.embedder.embed([s.title for s in signals])
         if embeddings is None and self.embedder.error:
             report.notes.append(f"embeddings unavailable, clustered with fuzzy matching: {self.embedder.error}")
         clusters = cluster_signals(signals, strength, embeddings, cfg.cluster_similarity, cfg.fuzzy_similarity)

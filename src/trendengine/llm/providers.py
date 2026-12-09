@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Protocol
 
 from ..core.config import Settings, secret
@@ -50,10 +51,15 @@ class Gemini:
             raise RuntimeError(f"Gemini returned no content: {str(data)[:200]}") from e
         return "".join(p.get("text", "") for p in parts)
 
+    EMBED_BATCH = 80
+    EMBED_PAUSE = 61.0  # free tier counts each text as a request; one batch per minute stays under the cap
+
     def embed(self, texts: list[str]) -> list[list[float]]:
         out: list[list[float]] = []
-        for i in range(0, len(texts), 100):
-            batch = texts[i:i + 100]
+        for i in range(0, len(texts), self.EMBED_BATCH):
+            if i:
+                time.sleep(self.EMBED_PAUSE)
+            batch = texts[i:i + self.EMBED_BATCH]
             data = self.http.post_json(
                 f"{self.BASE}/models/{self.embed_model}:batchEmbedContents",
                 headers={"x-goog-api-key": self._key()},
@@ -66,8 +72,9 @@ class Gemini:
         return out
 
     def ping(self) -> str:
-        self.http.get_json(f"{self.BASE}/models/{self.model}", headers={"x-goog-api-key": self._key()})
-        return "ok"
+        # a real (tiny) generation: listing model metadata passes even for models you can't use
+        self.complete("Reply with JSON.", 'Return {"ok": true}', 0)
+        return f"ok ({self.model})"
 
 
 class Groq:
@@ -100,9 +107,8 @@ class Groq:
         return data["choices"][0]["message"]["content"]
 
     def ping(self) -> str:
-        self.http.get_json("https://api.groq.com/openai/v1/models",
-                           headers={"Authorization": f"Bearer {self._key()}"})
-        return "ok"
+        self.complete("Reply with JSON.", 'Return {"ok": true} as json', 0)
+        return f"ok ({self.model})"
 
 
 def build_providers(http: Http, settings: Settings) -> list[LLMProvider]:
